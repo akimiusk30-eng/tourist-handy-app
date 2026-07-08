@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
+
+void main() {
+  runApp(const TouristRuleApp());
+}
+
+class TouristRuleApp extends StatelessWidget {
+  const TouristRuleApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: '観光地マナーNavi',
+      theme: ThemeData(primarySwatch: Colors.green),
+      home: const MapRuleScreen(),
+    );
+  }
+}
+
+class MapRuleScreen extends StatefulWidget {
+  const MapRuleScreen({super.key});
+
+  @override
+  State<MapRuleScreen> createState() => _MapRuleScreenState();
+}
+
+class _MapRuleScreenState extends State<MapRuleScreen> {
+  GoogleMapController? _mapController;
+  Position? _currentPosition;
+  String _currentSpotName = "観光地外";
+  String _currentRule = "周囲の観光地エリアに入ると、ここにマナーやルールが表示されます。";
+
+  final List<Map<String, dynamic>> _touristSpots = [
+    {
+      "name": "サンプルの浅草寺エリア",
+      "latitude": 35.7147,
+      "longitude": 139.7966,
+      "radius": 100.0,
+      "rule_ja": "【ルール】\n・食べ歩きは禁止です。指定の場所で食べましょう。\n・境内での自撮り棒の使用は周囲の迷惑にならないよう注意してください。",
+      "rule_en": "【Rules】\n・Eating while walking is prohibited. Please eat at designated areas.\n・Please be careful when using selfie sticks so as to not disturb others."
+    },
+    {
+      "name": "サンプルの金閣寺エリア",
+      "latitude": 35.0394,
+      "longitude": 135.7292,
+      "radius": 150.0,
+      "rule_ja": "【ルール】\n・一脚・三脚を使用した撮影は禁止されています。\n・ゴミは必ず持ち帰りましょう。",
+      "rule_en": "【Rules】\n・Photography using tripods or monophods is prohibited.\n・Please take your trash home with you."
+    }
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _checkLocationPermission();
+  }
+
+  Future<void> _checkLocationPermission() async {
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) return;
+
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) return;
+    }
+    
+    if (permission == LocationPermission.deniedForever) return;
+
+    Geolocator.getPositionStream(
+      locationSettings: const LocationSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 10,
+      ),
+    ).listen((Position position) {
+      setState(() {
+        _currentPosition = position;
+      });
+      _checkTouristSpot(position);
+    });
+  }
+
+  void _checkTouristSpot(Position userPosition) {
+    bool inSpot = false;
+
+    for (var spot in _touristSpots) {
+      double distance = Geolocator.distanceBetween(
+        userPosition.latitude,
+        userPosition.longitude,
+        spot["latitude"],
+        spot["longitude"],
+      );
+
+      if (distance <= spot["radius"]) {
+        setState(() {
+          _currentSpotName = spot["name"];
+          _currentRule = spot["rule_ja"]; 
+        });
+        inSpot = true;
+        
+        _mapController?.animateCamera(
+          CameraUpdate.newLatLng(LatLng(spot["latitude"], spot["longitude"])),
+        );
+        break;
+      }
+    }
+
+    if (!inSpot) {
+      setState(() {
+        _currentSpotName = "観光地外";
+        _currentRule = "周囲の観光地エリアに入ると、ここにマナーやルールが表示されます。";
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('観光地マナーNavi'),
+        backgroundColor: Colors.green,
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            flex: 3,
+            child: _currentPosition == null
+                ? const Center(child: CircularProgressIndicator())
+                : GoogleMap(
+                    initialCameraPosition: CameraPosition(
+                      target: LatLng(_currentPosition!.latitude, _currentPosition!.longitude),
+                      zoom: 16.0,
+                    ),
+                    myLocationEnabled: true,
+                    onMapCreated: (GoogleMapController controller) {
+                      _mapController = controller;
+                    },
+                  ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Container(
+              padding: const EdgeInsets.all(16.0),
+              color: Colors.white,
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _currentSpotName,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.green),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Text(
+                        _currentRule,
+                        style: const TextStyle(fontSize: 16, height: 1.4),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
