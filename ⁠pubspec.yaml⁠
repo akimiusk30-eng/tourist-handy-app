@@ -1,0 +1,20 @@
+name: tourist_handy_app
+description: "A handy app for tourists to check local rules using Google Maps."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_maps_flutter: ^2.11.0 # Googleマップを表示する工具
+  geolocator: ^13.0.0          # GPSの位置情報を計算する工具
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
